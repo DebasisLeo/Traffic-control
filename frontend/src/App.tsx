@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState
 } from 'react';
 
@@ -72,60 +71,67 @@ function App() {
   const [newName, setNewName] = useState('Junction B');
   const [showCreate, setShowCreate] = useState(false);
 
-  const selectedRef = useRef(selected);
-  selectedRef.current = selected;
-
-  const reqCounter = useRef(0);
-
-  const load = useCallback(async () => {
-    const currentReq = ++reqCounter.current;
-
+  // ১. জংশন লিস্ট শুধুমাত্র পেজ লোডে এবং নতুন জংশন তৈরি হলে লোড হবে
+  const fetchJunctionList = useCallback(async () => {
     try {
       const list = await api.junctions();
-      if (currentReq !== reqCounter.current) return;
-
       setJunctions(list);
+      setSelected(prev => prev || list[0]?.id || '');
+    } catch (e: any) {
+      console.error('Failed to load junctions:', e);
+      setError(e.message || 'Backend unavailable');
+    }
+  }, []);
 
-      let activeId = selectedRef.current;
-      if (!activeId && list[0]?.id) {
-        activeId = list[0].id;
-        setSelected(activeId);
-      }
+  useEffect(() => {
+    fetchJunctionList();
+  }, [fetchJunctionList]);
 
-      if (activeId) {
-        const [j, h, c, ch] = await Promise.all([
-          api.junction(activeId),
-          api.history(activeId, {
-            eventType: filterType,
-            direction: filterDirection,
-            mode: filterMode
-          }),
-          api.pendingCommands(activeId),
-          api.controllerHistory(activeId)
-        ]);
+  // ২. শুধুমাত্র সিলেক্ট করা জংশনের লাইভ ডেটা ও হিস্ট্রি ফেচ হবে
+  const load = useCallback(async () => {
+    if (!selected) return;
 
-        if (currentReq !== reqCounter.current) return;
+    try {
+      const [j, h, c, ch] = await Promise.all([
+        api.junction(selected),
+        api.history(selected, {
+          eventType: filterType,
+          direction: filterDirection,
+          mode: filterMode
+        }),
+        api.pendingCommands(selected),
+        api.controllerHistory(selected)
+      ]);
 
-        setJunction(j);
-        setHistory(h);
-        setPending(c);
-        setControllerHistory(ch);
-      }
-
+      setJunction(j);
+      setHistory(h);
+      setPending(c);
+      setControllerHistory(ch);
       setError('');
     } catch (e: any) {
-      if (currentReq !== reqCounter.current) return;
       console.error('Dashboard load error:', e);
       setError(e.message || 'Backend unavailable');
     }
-  }, [filterType, filterDirection, filterMode]);
+  }, [selected, filterType, filterDirection, filterMode]);
 
   useEffect(() => {
-    load();
+    if (!selected) return;
 
-    const timer = setInterval(load, 2000);
+    let cancelled = false;
 
-    return () => clearInterval(timer);
+    const run = async () => {
+      if (!cancelled) {
+        await load();
+      }
+    };
+
+    run();
+    const timer = setInterval(run, 2000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, [load, selected]);
 
   const activeVehicles = junction?.vehicles || [];
@@ -232,6 +238,7 @@ function App() {
         location: 'Factory Floor'
       });
 
+      await fetchJunctionList();
       setSelected(j.id);
       setShowCreate(false);
     }, 'Junction created');
@@ -321,7 +328,14 @@ function App() {
 
             <select
               value={selected}
-              onChange={e => setSelected(e.target.value)}
+              onChange={e => {
+                const newId = e.target.value;
+                setSelected(newId);
+                setJunction(null);
+                setHistory([]);
+                setPending([]);
+                setControllerHistory([]);
+              }}
             >
               {junctions.map(j => (
                 <option key={j.id} value={j.id}>

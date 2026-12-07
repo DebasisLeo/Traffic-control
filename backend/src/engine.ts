@@ -254,7 +254,19 @@ async function beginTransition(
         const j = r.rows[0];
 
         if (mode === 'AUTOMATIC' && j.transition) {
-            await c.query('ROLLBACK');
+            await c.query(
+                "UPDATE junctions SET mode='AUTOMATIC', updated_at=NOW() WHERE id=$1",
+                [id]
+            );
+            await audit(
+                c,
+                id,
+                'AUTOMATIC_MODE_ENABLED',
+                'Automatic mode enabled; current transition will complete',
+                target,
+                'AUTOMATIC'
+            );
+            await c.query('COMMIT');
             return getJunction(id);
         }
 
@@ -298,7 +310,38 @@ async function beginTransition(
 export async function command(id: string, b: any) {
     if (b.type === 'RETURN_TO_AUTOMATIC') {
         const chosen = await chooseDirection(id);
-        if (!chosen) return getJunction(id);
+        if (!chosen) {
+            const c = await pool.connect();
+            try {
+                await c.query('BEGIN');
+                const result = await c.query(
+                    'SELECT * FROM junctions WHERE id=$1 FOR UPDATE',
+                    [id]
+                );
+                if (!result.rowCount) {
+                    throw safeError('Junction not found', 404);
+                }
+                await c.query(
+                    "UPDATE junctions SET mode='AUTOMATIC', updated_at=NOW() WHERE id=$1",
+                    [id]
+                );
+                await audit(
+                    c,
+                    id,
+                    'AUTOMATIC_MODE_ENABLED',
+                    'Returned to automatic mode with no queued vehicles',
+                    null,
+                    'AUTOMATIC'
+                );
+                await c.query('COMMIT');
+                return getJunction(id);
+            } catch (e) {
+                await c.query('ROLLBACK');
+                throw e;
+            } finally {
+                c.release();
+            }
+        }
         return beginTransition(id, chosen, 'AUTOMATIC', 'Returned to automatic scheduling');
     }
     if (!dirs.includes(b.direction)) throw safeError('Invalid direction');
@@ -320,7 +363,6 @@ export async function emergency(id: string, direction: string) {
     );
 }
 
-
 async function chooseDirection(id: string): Promise<Direction | null> {
     const r = await query('SELECT direction,vehicle_type,arrived_at FROM vehicles WHERE junction_id=$1', [id]);
     if (!r.rowCount) return null;
@@ -341,7 +383,6 @@ export async function scheduleTick() {
     );
     for (const j of automatic.rows) {
         const d = await chooseDirection(j.id);
-        // Fixed: check if the chosen direction is not already GREEN (handles paired directions like SOUTH/WEST properly)
         if (d && (j.actual_signals as Signals)[d] !== 'GREEN') {
             await beginTransition(j.id, d, 'AUTOMATIC', `Automatic scheduler selected ${d}`);
         }
