@@ -1,0 +1,198 @@
+{
+  "info": {
+    "name": "Factory Traffic & Bay Interlock API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "junctionId",
+      "value": "junction-xxxx"
+    },
+    {
+      "key": "commandId",
+      "value": "paste-pending-command-id"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:4000/api/health"
+      }
+    },
+    {
+      "name": "List junctions",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:4000/api/junctions"
+      }
+    },
+    {
+      "name": "Create Junction B",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:4000/api/junctions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Junction B\",\n  \"location\": \"Factory Floor\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Get junction",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:4000/api/junctions/{{junctionId}}"
+      }
+    },
+    {
+      "name": "Vehicle arrived",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:4000/api/telemetry/events",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"junction_id\": \"{{junctionId}}\",\n  \"event_id\": \"evt-001\",\n  \"vehicle_id\": \"truck-01\",\n  \"vehicle_type\": \"TRUCK\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"direction\": \"NORTH\",\n  \"sequence_no\": 1,\n  \"timestamp\": \"2026-12-06T12:00:00.000Z\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Manual green request",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:4000/api/junctions/{{junctionId}}/commands",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"MANUAL_GREEN_REQUEST\",\n  \"direction\": \"EAST\",\n  \"operator\": \"operator-1\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Emergency request",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:4000/api/junctions/{{junctionId}}/emergency",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"direction\": \"WEST\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Pending commands",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:4000/api/junctions/{{junctionId}}/controller/commands"
+      }
+    },
+    {
+      "name": "Controller ACK",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:4000/api/controller/ack",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"junction_id\": \"{{junctionId}}\",\n  \"command_id\": \"{{commandId}}\",\n  \"status\": \"ACK\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Controller history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:4000/api/junctions/{{junctionId}}/controller/history"
+      }
+    },
+    {
+      "name": "Audit history filtered",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:4000/api/junctions/{{junctionId}}/history?limit=100&direction=NORTH"
+      }
+    },
+    {
+      "name": "Return to automatic",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:4000/api/junctions/{{junctionId}}/commands",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"RETURN_TO_AUTOMATIC\",\n  \"operator\": \"operator-1\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
