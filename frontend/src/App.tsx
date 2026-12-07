@@ -1,8 +1,8 @@
-
 import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState
 } from 'react';
 
@@ -72,28 +72,39 @@ function App() {
   const [newName, setNewName] = useState('Junction B');
   const [showCreate, setShowCreate] = useState(false);
 
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+
+  const reqCounter = useRef(0);
 
   const load = useCallback(async () => {
+    const currentReq = ++reqCounter.current;
+
     try {
       const list = await api.junctions();
+      if (currentReq !== reqCounter.current) return;
 
       setJunctions(list);
 
-      const id = selected || list[0]?.id;
+      let activeId = selectedRef.current;
+      if (!activeId && list[0]?.id) {
+        activeId = list[0].id;
+        setSelected(activeId);
+      }
 
-      if (id) {
-        setSelected(id);
-
+      if (activeId) {
         const [j, h, c, ch] = await Promise.all([
-          api.junction(id),
-          api.history(id, {
+          api.junction(activeId),
+          api.history(activeId, {
             eventType: filterType,
             direction: filterDirection,
             mode: filterMode
           }),
-          api.pendingCommands(id),
-          api.controllerHistory(id)
+          api.pendingCommands(activeId),
+          api.controllerHistory(activeId)
         ]);
+
+        if (currentReq !== reqCounter.current) return;
 
         setJunction(j);
         setHistory(h);
@@ -102,12 +113,12 @@ function App() {
       }
 
       setError('');
-
     } catch (e: any) {
+      if (currentReq !== reqCounter.current) return;
       console.error('Dashboard load error:', e);
       setError(e.message || 'Backend unavailable');
     }
-  }, [selected, filterType, filterDirection, filterMode]);
+  }, [filterType, filterDirection, filterMode]);
 
   useEffect(() => {
     load();
@@ -115,7 +126,7 @@ function App() {
     const timer = setInterval(load, 2000);
 
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, selected]);
 
   const activeVehicles = junction?.vehicles || [];
 
@@ -130,78 +141,44 @@ function App() {
     [activeVehicles]
   );
 
-
   async function act(
     fn: () => Promise<any>,
     message: string
   ) {
-    console.log("ACT FUNCTION STARTED");
-
-    if (busy) {
-      console.log("BLOCKED: BUSY IS TRUE");
-      return;
-    }
+    if (busy) return;
 
     setBusy(true);
     setError('');
     setNotice('');
 
     try {
-      console.log("EXECUTING API FUNCTION");
-
-      const result = await fn();
-
-      console.log("API FUNCTION COMPLETED:", result);
-
+      await fn();
       setNotice(message);
-
       await load();
-
     } catch (e: any) {
-      console.error("ACT ERROR:", e);
+      console.error('Action error:', e);
       setError(e.message || 'Action failed');
-
     } finally {
-      console.log("ACT FUNCTION FINISHED");
       setBusy(false);
     }
   }
 
-
   async function handleAutoMode() {
-    console.log('==============================');
-    console.log('AUTO MODE BUTTON CLICKED');
-    console.log('Selected Junction:', selected);
-    console.log('Current Mode:', junction?.mode);
-    console.log('Busy:', busy);
-    console.log('==============================');
-
     if (!selected) {
       setError('Please select a junction first.');
       return;
     }
 
-    if (busy) {
-      console.warn('Another operation is running.');
-      return;
-    }
+    if (busy) return;
 
     await act(
-      async () => {
-        console.log('SENDING AUTO MODE COMMAND');
-
-        const result = await api.command(selected, {
+      async () =>
+        api.command(selected, {
           type: 'RETURN_TO_AUTOMATIC'
-        });
-
-        console.log('AUTO MODE API RESULT:', result);
-
-        return result;
-      },
+        }),
       'Automatic mode requested'
     );
   }
-
 
   async function telemetry(
     type: 'VEHICLE_ARRIVED' | 'VEHICLE_CLEARED',
@@ -225,7 +202,6 @@ function App() {
     });
   }
 
-
   async function stress() {
     const events = [
       ['TRUCK', 'NORTH'],
@@ -248,7 +224,6 @@ function App() {
 
     setNotice('Concurrent stress events submitted.');
   }
-
 
   async function createJunction() {
     await act(async () => {

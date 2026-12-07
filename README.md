@@ -4,7 +4,7 @@ Full-stack assessment implementation based on `Factory_Traffic_Bay_Interlock_Ass
 
 **Stack:** React + Vite + TypeScript, Node.js + Express + TypeScript, PostgreSQL (`pg`, handwritten SQL). Prisma is not used.
 
-> **Safety warning:** This is an educational controller simulator. It is not certified for industrial use and must never be connected to real PLCs, barriers, vehicles, or safety-critical equipment.
+
 
 ## 1. Architecture & Concurrency Strategy
 
@@ -147,7 +147,7 @@ Open `http://localhost:5173`.
 
 ### Useful Commands
 
-* **Backend:** `npm run dev`, `npm run typecheck`, `npm run build`, `npm start`, `npm run db:init`
+* **Backend:** `npm run dev`,  `npm run build`, `npm start`, `npm run db:init`
 * **Frontend:** `npm run dev`, `npm run build`
 
 ## Project Structure
